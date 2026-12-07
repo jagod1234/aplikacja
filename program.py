@@ -1,7 +1,3 @@
-import streamlit as st
-import matplotlib.patches as patches
-import random
-import numpy as np
 
 # ==========================================
 # 1. KONFIGURACJA STRONY
