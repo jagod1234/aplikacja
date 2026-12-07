@@ -1,263 +1,192 @@
 
-# ==========================================
-# 1. KONFIGURACJA STRONY
-# ==========================================
-st.set_page_config(
-    page_title="Magiczna Kartka Świąteczna",
-    page_icon="🎅",
-    layout="centered"
-)
+import streamlit as st
+import matplotlib.pyplot as plt
+from matplotlib.patches import Circle, Rectangle, Polygon, Ellipse
+import numpy as np
 
-st.title("🎄 Spersonalizowana Kartka Świąteczna")
-st.markdown("Dostosuj swoją kartkę i wyślij ją najbliższym! ❄️")
+# Konfiguracja strony Streamlit
+st.set_page_config(page_title="Świąteczny Generator Mikołaja", layout="centered")
+st.title("🎅 Świąteczny Generator Mikołaja")
+st.write("Dostosuj parametry obrazka za pomocą panelu bocznego i wygeneruj własną kartkę świąteczną!")
 
-# ==========================================
-# 2. PANEL KONTROLNY (SIDEBAR)
-# ==========================================
-st.sidebar.header("🎁 Opcje personalizacji")
+# PANEL BOCZNY - KONTROLKI
+st.sidebar.header("Ustawienia")
 
-imie = st.sidebar.text_input("Twoje imię:", placeholder="Wpisz imię...")
+# 1. Wybór koloru skóry
+skin_color = st.sidebar.color_picker("Wybierz kolor skóry Mikołaja", "#F2C49B")
 
-kolor_tla = st.sidebar.color_picker("🌌 Kolor nieba:", value="#10243A")
+# Obliczenie ciemniejszego odcienia dla uszu i dłoni na podstawie wybranego koloru skóry
+# (Dla uproszczenia w Streamlit dajemy jeden kolor, ale możemy też lekko go przyciemnić programowo
+# lub użyć tego samego do detali)
+detail_skin_color = st.sidebar.color_picker("Wybierz kolor detali skóry (uszy, dłonie, nos)", "#E8AD82")
 
-# Dynamiczny wybór koloru skóry
-kolor_skory = st.sidebar.color_picker("🎅 Kolor skóry Mikołaja:", value="#F4BE91")
+# 2. Liczba gwiazdek na niebie
+num_stars = st.sidebar.slider("Liczba małych gwiazdek", min_value=10, max_value=200, value=90, step=10)
 
-# Suwak do kontrolowania liczby płatków śniegu
-liczba_sniegu = st.sidebar.slider(
-    "❄️ Liczba płatków śniegu:",
-    min_value=10,
-    max_value=300,
-    value=160,
-    step=10
-)
+# 3. Liczba prezentów
+num_presents = st.sidebar.slider("Liczba prezentów pod choinką", min_value=0, max_value=4, value=4, step=1)
 
-# Wybór liczby widocznych prezentów przy worku (od 1 do 3)
-liczba_prezentow = st.sidebar.slider(
-    "🎁 Liczba prezentów przy worku:",
-    min_value=1,
-    max_value=3,
-    value=3
-)
+# GENEROWANIE WYKRESU
+fig, ax = plt.subplots(figsize=(10, 10))
+ax.set_xlim(0, 12)
+ax.set_ylim(0, 12)
+ax.set_aspect('equal')
+ax.set_facecolor('#102746')
+fig.patch.set_facecolor('#102746')
 
-# ==========================================
-# 3. PERSONALIZOWANE ŻYCZENIA
-# ==========================================
-if imie.strip():
-    st.markdown(f"### 🎅 Wesołych Świąt, {imie.strip()}! ❤️")
-    st.markdown(
-        "Niech magia Świąt Bożego Narodzenia przyniesie Ci mnóstwo radości, "
-        "miłości i spokoju. Niech każdy dzień będzie pełen uśmiechu! ✨"
-    )
-else:
-    st.info("Wpisz swoje imię w panelu bocznym, aby spersonalizować życzenia. ✨")
+# Funkcje pomocnicze do rysowania
+def kolo(x, y, r, kolor, obrys=None, grubosc=1):
+    ax.add_patch(Circle((x, y), r, facecolor=kolor,
+                        edgecolor=obrys, linewidth=grubosc))
 
-# ==========================================
-# 4. FUNKCJA GENERUJĄCA OBRAZ
-# ==========================================
-def rysuj_swieta(kolor_tla, kolor_skory, liczba_sniegu, liczba_prezentow):
-    random.seed(15)
-    
-    fig, ax = plt.subplots(figsize=(11, 12))
-    fig.patch.set_facecolor(kolor_tla)
-    ax.set_facecolor(kolor_tla)
-    
-    ax.set_xlim(0, 100)
-    ax.set_ylim(0, 110)
-    ax.set_aspect('equal')
-    ax.axis('off')
-    
-    # Paleta kolorów
-    red = '#C9182B'
-    dark_red = '#8E1020'
-    white = '#FFF9ED'
-    gold = '#FFD166'
-    black = '#24212A'
-    
-    def circle(x, y, r, color, edge=None, lw=1, z=3):
-        p = patches.Circle((x, y), r, facecolor=color, edgecolor=edge if edge else color, linewidth=lw, zorder=z)
-        ax.add_patch(p)
+def prostokat(x, y, szer, wys, kolor, obrys=None, kat=0):
+    ax.add_patch(Rectangle((x, y), szer, wys,
+                           facecolor=kolor, edgecolor=obrys,
+                           angle=kat, linewidth=1.5))
 
-    def ellipse(x, y, w, h, color, angle=0, z=3):
-        p = patches.Ellipse((x, y), w, h, angle=angle, facecolor=color, edgecolor='none', zorder=z)
-        ax.add_patch(p)
+def elipsa(x, y, szer, wys, kolor, kat=0):
+    ax.add_patch(Ellipse((x, y), szer, wys,
+                         angle=kat, facecolor=kolor,
+                         edgecolor='none'))
 
-    def rect(x, y, w, h, color, edge=None, radius=0, z=3):
-        if radius > 0:
-            p = patches.FancyBboxPatch((x, y), w, h, boxstyle=f"round,pad=0,rounding_size={radius}", facecolor=color, edgecolor=edge if edge else color, linewidth=1.5, zorder=z)
-        else:
-            p = patches.Rectangle((x, y), w, h, facecolor=color, edgecolor=edge if edge else color, linewidth=1, zorder=z)
-        ax.add_patch(p)
+def trojkat(punkty, kolor, obrys=None):
+    ax.add_patch(Polygon(punkty, closed=True,
+                         facecolor=kolor, edgecolor=obrys,
+                         linewidth=1.5))
 
-    def polygon(points, color, edge=None, lw=1, z=3):
-        p = patches.Polygon(points, closed=True, facecolor=color, edgecolor=edge if edge else color, linewidth=lw, joinstyle='round', zorder=z)
-        ax.add_patch(p)
+# TŁO - GWIAZDY I ŚNIEG (dynamiczna liczba kontrolowana przez suwak)
+np.random.seed(10)
+for i in range(num_stars):
+    x_star = np.random.uniform(0, 12)
+    y_star = np.random.uniform(0, 12)
+    kolo(x_star, y_star, np.random.uniform(0.015, 0.045), '#FFFFFF')
 
-    def star(x, y, size, color):
-        points = []
-        for i in range(10):
-            angle = np.pi / 2 + i * np.pi / 5
-            r = size if i % 2 == 0 else size * 0.42
-            points.append((x + r * np.cos(angle), y + r * np.sin(angle)))
-        polygon(points, color, z=2)
+# Duże żółte gwiazdy
+for x_star, y_star in [(1,10), (3,8.5), (10.5,10.5), (11,7.8), (1.5,5.5), (9.5,4.5), (5.5,11), (7.5,9.5)]:
+    ax.scatter(x_star, y_star, marker='*', s=180, color='#FFD95A', zorder=2)
 
-    # Księżyc i gwiazdy
-    circle(82, 91, 6, '#FFE8A3', z=1)
-    circle(85, 94, 6, kolor_tla, z=2)
+# CHOINKI
+for x_tree, y_tree, skala in [(0.8,1,1), (2,1.2,0.8), (10.5,1,1), (11.4,1.5,0.7)]:
+    prostokat(x_tree-0.09, y_tree, 0.18, 0.7*skala, '#754323')
+    trojkat([(x_tree-0.9*skala,y_tree+0.5*skala), (x_tree,y_tree+2.3*skala), (x_tree+0.9*skala,y_tree+0.5*skala)], '#087A50')
+    trojkat([(x_tree-0.75*skala,y_tree+1.05*skala), (x_tree,y_tree+2.7*skala), (x_tree+0.75*skala,y_tree+1.05*skala)], '#119B63')
+    for dx, dy in [(-0.4,1.1),(0.3,1.5), (-0.2,1.9),(0.4,0.9)]:
+        kolo(x_tree+dx*skala,y_tree+dy*skala, 0.09*skala,'#FFD43B')
 
-    for i in range(45):
-        x = random.uniform(2, 98)
-        y = random.uniform(55, 106)
-        star(x, y, random.uniform(0.3, 0.9), gold)
+# MIKOŁAJ - NOGI
+elipsa(5.1, 2.0, 1.4, 0.7, '#171717')
+elipsa(7.0, 2.0, 1.4, 0.7, '#171717')
 
-    # Śnieg
-    for i in range(liczba_sniegu):
-        x = random.uniform(1, 99)
-        y = random.uniform(5, 107)
-        r = random.uniform(0.12, 0.42)
-        circle(x, y, r, white, z=2)
+# CIAŁO - CZERWONY STRÓJ
+elipsa(6.05, 4.1, 4.1, 4.3, '#C8202B')
 
-    # Choinki
-    def christmas_tree(x, y, size):
-        rect(x - size*0.07, y, size*0.14, size*0.4, '#75452B', z=2)
-        for j in range(3):
-            level = y + size*0.2 + j*size*0.27
-            width = size*(0.8-j*0.16)
-            polygon([(x-width/2, level), (x+width/2, level), (x, level+size*0.5)], ['#145A38', '#187747', '#21965A'][j], z=2)
-        for i in range(9):
-            bx = x + random.uniform(-size*0.32, size*0.32)
-            by = y + random.uniform(size*0.3, size*1.1)
-            circle(bx, by, size*0.025, random.choice([red, gold, '#55C9FF']), z=3)
-        star(x, y+size*1.27, size*0.12, gold)
+# BIAŁE OBSZYCIE STROJU
+elipsa(6.05, 2.35, 3.8, 0.55, '#FFFFFF')
 
-    christmas_tree(8, 9, 17)
-    christmas_tree(92, 10, 17)
-    christmas_tree(20, 10, 11)
-    christmas_tree(80, 10, 11)
+# PASEK
+prostokat(4.05, 3.55, 4.0, 0.42, '#222222')
+prostokat(5.65, 3.43, 0.8, 0.65, '#E8B83D', '#7B5210')
+prostokat(5.85, 3.58, 0.4, 0.35, '#C8202B')
 
-    ellipse(50, 3, 120, 12, '#EAF5FF', z=3)
+# GUZIKI
+for y_button in [4.5,5.2,5.9]:
+    kolo(6.05,y_button,0.09,'#FFD54A')
 
-    # Worek prezentów
-    ellipse(77, 36, 25, 35, '#96542F', z=4)
-    ellipse(77, 35, 21, 31, '#B36A39', z=5)
-    for x in [70, 74, 80, 84]:
-        ellipse(x, 34, 1.1, 19, '#8D492A', z=6)
-    ellipse(77, 51, 17, 7, '#7E3F27', z=6)
-    rect(69, 51, 16, 3, gold, radius=1, z=7)
-    circle(77, 54, 2, red, z=8)
-    ellipse(74, 55, 6, 3, red, angle=30, z=8)
-    ellipse(80, 55, 6, 3, red, angle=-30, z=8)
+# RĘCE
+elipsa(3.9,4.8,1.0,2.4,'#C8202B',-25)
+elipsa(8.2,4.8,1.0,2.4,'#C8202B',25)
 
-    # PREZENTY (dynamiczne dodawanie w zależności od suwaka)
-    if liczba_prezentow >= 1:
-        # Czerwony prezent
-        rect(66, 26, 9, 9, '#E83C4B', radius=1, z=7)
-        rect(67, 26, 2, 9, gold, z=8)
-        rect(66, 29, 9, 1.5, gold, z=8)
-    if liczba_prezentow >= 2:
-        # Niebieski prezent
-        rect(78, 29, 9, 10, '#317CC2', radius=1, z=7)
-        rect(81, 29, 2, 10, gold, z=8)
-    if liczba_prezentow >= 3:
-        # Zielony prezent
-        rect(73, 19, 9, 8, '#29996A', radius=1, z=7)
-        rect(76, 19, 2, 8, gold, z=8)
+# MANKIETY
+elipsa(3.48,3.8,0.8,0.45,'#FFFFFF',-25)
+elipsa(8.62,3.8,0.8,0.45,'#FFFFFF',25)
 
-    # Nogi i buty Mikołaja
-    rect(37, 13, 10, 20, dark_red, radius=3, z=5)
-    rect(53, 13, 10, 20, dark_red, radius=3, z=5)
-    rect(37, 13, 10, 4, white, radius=1, z=6)
-    rect(53, 13, 10, 4, white, radius=1, z=6)
-    ellipse(40, 10, 17, 9, '#25232B', z=7)
-    ellipse(59, 10, 17, 9, '#25232B', z=7)
-    ellipse(39, 12, 8, 3, '#45414B', z=8)
-    ellipse(58, 12, 8, 3, '#45414B', z=8)
+# DŁONIE (Używa koloru detali skóry)
+kolo(3.35,3.45,0.36, detail_skin_color)
+kolo(8.75,3.45,0.36, detail_skin_color)
 
-    # Tułów (Kostium)
-    polygon([(34, 32), (66, 32), (72, 65), (28, 65)], red, '#780D1C', 2, z=5)
-    polygon([(28, 65), (38, 65), (40, 33), (34, 32)], dark_red, z=6)
-    ellipse(50, 63, 24, 8, white, z=7)
-    rect(47.5, 35, 5, 29, white, radius=1, z=7)
-    for y in [39, 46, 53, 59]:
-        circle(50, y, 1.1, gold, edge='#B17A25', lw=0.7, z=8)
-    rect(34, 43, 32, 4, '#28232A', radius=1, z=8)
-    rect(46, 42, 8, 6, gold, edge='#B17A25', radius=1, z=9)
-    rect(48, 43, 4, 4, '#28232A', radius=0.5, z=10)
+# TWARZ (Używa wybranego z palety koloru skóry)
+kolo(6.05,8.0,1.55, skin_color)
 
-    # Ręce
-    polygon([(34, 62), (27, 61), (17, 43), (24, 39), (39, 53)], red, '#780D1C', 2, z=6)
-    polygon([(66, 62), (73, 60), (78, 44), (72, 40), (61, 53)], red, '#780D1C', 2, z=6)
-    ellipse(22, 41, 9, 6, white, angle=-55, z=7)
-    ellipse(75, 43, 9, 6, white, angle=55, z=7)
-    circle(19, 36, 4, kolor_skory, z=8)  # Wykorzystanie parametru
-    circle(78, 38, 4, kolor_skory, z=8)  # Wykorzystanie parametru
+# USZY (Używa koloru detali skóry)
+kolo(4.55,7.95,0.32, detail_skin_color)
+kolo(7.55,7.95,0.32, detail_skin_color)
 
-    # Głowa, szyja, uszy
-    rect(45, 62, 10, 9, kolor_skory, radius=2, z=7)
-    circle(36, 76, 4, kolor_skory, z=8)
-    circle(64, 76, 4, kolor_skory, z=8)
-    circle(50, 77, 15, kolor_skory, edge='#B87957', lw=1.5, z=9)
+# RUMIEŃCE
+kolo(5.1,7.75,0.23,'#ED8B83')
+kolo(7.0,7.75,0.23,'#ED8B83')
 
-    circle(40, 73, 3, '#ED8B7C', z=10)
-    circle(60, 73, 3, '#ED8B7C', z=10)
-    ellipse(44, 80, 3, 4, white, z=11)
-    ellipse(56, 80, 3, 4, white, z=11)
-    circle(44.5, 80, 1.2, black, z=12)
-    circle(56.5, 80, 1.2, black, z=12)
-    circle(44.8, 80.5, 0.4, white, z=13)
-    circle(56.8, 80.5, 0.4, white, z=13)
-    ellipse(44, 83, 5, 1.5, white, angle=10, z=12)
-    ellipse(56, 83, 5, 1.5, white, angle=-10, z=12)
-    circle(50, 75, 2.7, '#E77E6D', z=13)
-    circle(50.8, 76, 0.6, '#FFC0AC', z=14)
+# OCZY
+kolo(5.55,8.35,0.11,'#222222')
+kolo(6.55,8.35,0.11,'#222222')
+kolo(5.58,8.39,0.035,'#FFFFFF')
+kolo(6.58,8.39,0.035,'#FFFFFF')
 
-    # Broda
-    ellipse(50, 64, 26, 19, white, z=12)
-    polygon([(38, 68), (42, 58), (50, 51), (58, 58), (62, 68), (57, 64), (53, 58), (50, 55), (47, 58), (43, 64)], white, '#D8D8D8', 1, z=13)
-    for x, y, r in [(39, 66, 4), (43, 61, 4), (47, 59, 3.5), (53, 59, 3.5), (57, 61, 4), (61, 66, 4), (46, 55, 3), (54, 55, 3), (50, 53, 3)]:
-        circle(x, y, r, white, z=14)
-    ellipse(45, 70, 9, 5, white, angle=20, z=15)
-    ellipse(55, 70, 9, 5, white, angle=-20, z=15)
+# NOS (Używa koloru detali skóry)
+kolo(6.05,7.95,0.22, '#D77B65')
 
-    smile = patches.Arc((50, 72), 6, 3, theta1=200, theta2=340, color='#713D35', linewidth=1.5, zorder=16)
-    ax.add_patch(smile)
+# BRODA
+elipsa(6.05,6.65,2.7,2.0,'#FFFFFF')
+kolo(5.15,6.9,0.6,'#FFFFFF')
+kolo(6.95,6.9,0.6,'#FFFFFF')
 
-    # Czapka
-    polygon([(36, 87), (40, 99), (53, 104), (63, 88)], red, '#850F20', 2, z=16)
-    polygon([(40, 99), (53, 104), (54, 89), (43, 88)], '#A91225', z=17)
-    ellipse(50, 87, 30, 7, white, z=18)
-    circle(53, 104, 4.5, white, edge='#E0DFDA', lw=1, z=19)
-    circle(52, 105, 1, '#FFFFFF', z=20)
+trojkat([(4.9,6.8),(7.2,6.8),(6.05,4.9)], '#FFFFFF')
 
-    # Napisy
-    ax.text(50, 108, 'WESOŁYCH ŚWIĄT!', ha='center', va='center', fontsize=19, fontweight='bold', color=gold, family='serif', zorder=25)
-    ax.text(50, 5, 'Merry Christmas', ha='center', fontsize=12, color='#3977A6', style='italic', zorder=20)
+# WĄSY
+elipsa(5.65,7.45,0.9,0.42,'#FFFFFF',20)
+elipsa(6.45,7.45,0.9,0.42,'#FFFFFF',-20)
 
-    # Dodatkowe gwiazdki/śnieżynki
-    for i in range(18):
-        x = random.uniform(2, 98)
-        y = random.uniform(15, 105)
-        if i % 2 == 0:
-            ax.text(x, y, '*', color=white, fontsize=random.randint(10, 18), ha='center', zorder=22)
-        else:
-            circle(x, y, 0.6, '#A9E5FF', z=22)
+# CZAPKA
+trojkat([(4.6,9.05),(7.5,9.05), (5.35,11.0)],'#D51F2A')
+elipsa(6.4,10.2,1.4,0.55,'#D51F2A',-35)
+elipsa(6.05,9.1,3.2,0.55,'#FFFFFF')
 
-    plt.tight_layout()
-    return fig
+# POMPON
+kolo(5.25,10.95,0.38,'#FFFFFF')
+for x_pomp, y_pomp in [(5.0,11.1),(5.5,11.15), (5.1,10.8),(5.45,10.85)]:
+    kolo(x_pomp, y_pomp, 0.13, '#FFFFFF')
 
-# Wygenerowanie i pokazanie obrazka w Streamlit
-fig = rysuj_swieta(kolor_tla, kolor_skory, liczba_sniegu, liczba_prezentow)
+# WOREK Z PREZENTAMI
+elipsa(9.4,5.7,2.0,2.8,'#A66A35',-20)
+elipsa(9.35,7.05,1.4,0.4,'#E7B84C',-15)
+elipsa(9.4,7.35,0.5,0.35,'#E7B84C')
+for x_decor, y_decor in [(8.9,5.5),(9.7,5.0),(9.8,6.0)]:
+    kolo(x_decor, y_decor, 0.1, '#F6D36A')
+
+# PREZENTY (rysowane dynamicznie na podstawie wyboru użytkownika)
+presents_list = [
+    # 1. Prezent czerwony
+    lambda: (prostokat(1.0, 2.0, 1.3, 1.0, '#D92E36'),
+             prostokat(1.55, 2.0, 0.2, 1.0, '#FFD64F'),
+             prostokat(1.0, 2.4, 1.3, 0.2, '#FFD64F'),
+             kolo(1.45, 3.15, 0.22, '#FFD64F'),
+             kolo(1.75, 3.15, 0.22, '#FFD64F')),
+    # 2. Prezent zielony
+    lambda: (prostokat(8.8, 1.7, 1.3, 1.0, '#159B65'),
+             prostokat(9.35, 1.7, 0.2, 1.0, '#FFD64F'),
+             prostokat(8.8, 2.15, 1.3, 0.2, '#FFD64F'),
+             kolo(9.3, 2.85, 0.18, '#FFD64F'),
+             kolo(9.6, 2.85, 0.18, '#FFD64F')),
+    # 3. Prezent niebieski
+    lambda: (prostokat(2.4, 1.4, 1.2, 0.9, '#3489CF'),
+             prostokat(2.9, 1.4, 0.2, 0.9, '#FFFFFF'),
+             prostokat(2.4, 1.8, 1.2, 0.18, '#FFFFFF')),
+    # 4. Dodatkowy prezent fioletowy
+    lambda: (prostokat(9.7, 3.0, 1.1, 0.8, '#9B59B6'),
+             prostokat(10.15, 3.0, 0.18, 0.8, '#F9D64A'),
+             prostokat(9.7, 3.35, 1.1, 0.18, '#F9D64A'))
+]
+
+for i in range(min(num_presents, len(presents_list))):
+    presents_list[i]()
+
+# NAPIS
+ax.text(6, 0.55, 'WESOŁYCH ŚWIĄT!',
+        fontsize=25, color='#FFD95A',
+        weight='bold', ha='center',
+        family='serif')
+
+ax.axis('off')
+plt.tight_layout()
+
+# Wyświetlenie rysunku w Streamlit
 st.pyplot(fig)
-plt.close(fig)
-
-# Stopka
-st.markdown("---")
-st.markdown(
-    """
-    <div style="text-align:center;">
-        <h3>❄️ Wesołych Świąt! 🎄</h3>
-        <p>Aplikacja stworzona przy użyciu biblioteki Streamlit i Matplotlib</p>
-    </div>
-    """,
-    unsafe_allow_html=True
-)
